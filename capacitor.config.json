@@ -1,0 +1,9 @@
+{
+  "appId": "ec.capecons.siguientedia",
+  "appName": "Siguiente Día",
+  "webDir": "www",
+  "android": { "backgroundColor": "#3b1d2e" },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_sd", "iconColor": "#FFB38A" }
+  }
+}

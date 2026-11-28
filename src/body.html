@@ -1,0 +1,14 @@
+
+<header><svg class="sun" viewBox="0 0 220 220" aria-hidden="true"><defs><radialGradient id="sg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd2b3"/><stop offset="1" stop-color="#ff9a6b"/></radialGradient></defs><circle cx="110" cy="110" r="100" fill="#ffb38a" opacity=".12"/><circle cx="110" cy="110" r="72" fill="#ffb38a" opacity=".18"/><circle cx="110" cy="110" r="46" fill="url(#sg)"/></svg>
+<div class="in"><div><h1>Siguiente Día</h1><p id="hd">Tu agenda de mañana, armada esta noche</p></div>
+<button class="moon" id="openC" aria-label="Cierre del día"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Cierre del día</span></button></div></header>
+<main id="app"></main>
+<nav id="nav">
+<button data-v="agenda" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
+<button data-v="prox"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Próximas</button>
+<button data-v="gastos"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/></svg>Gastos</button>
+<button data-v="ajustes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Ajustes</button>
+</nav>
+<div class="ov" id="ov" hidden><div class="sheet" id="sh" role="dialog" aria-modal="true"></div></div>
+<div class="ring" id="ring" hidden></div>
+<div class="toast" id="toast" hidden></div>
