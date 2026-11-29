@@ -1,0 +1,13 @@
+DERECHOS DE AUTOR — TODOS LOS DERECHOS RESERVADOS
+
+Asistente Next Day
+Autor: Ing. Jefferson Aldair Carvajal Pérez
+© 2026. Todos los derechos reservados.
+
+Este programa de ordenador, su código fuente, diseño, textos, gráficos y fórmulas son obra del autor y están protegidos por derechos de autor conforme al Código Orgánico de la Economía Social de los Conocimientos, Creatividad e Innovación (Ecuador), la Decisión 351 de la Comunidad Andina y los tratados internacionales aplicables.
+
+Queda prohibida, sin autorización previa y por escrito del autor, la copia, clonación, reproducción, modificación, adaptación, traducción, ingeniería inversa, descompilación, distribución, publicación, alquiler o venta, total o parcial, de esta aplicación o de su código.
+
+Solo el autor, Ing. Jefferson Aldair Carvajal Pérez, puede vender esta aplicación o autorizar por escrito a terceros para hacerlo. Cualquier copia o venta no autorizada será perseguida conforme a la ley.
+
+Este código no es software libre ni de código abierto.

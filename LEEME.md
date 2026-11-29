@@ -1,4 +1,4 @@
-# Siguiente Día: app Android independiente
+# Asistente Next Day: app Android independiente
 
 App de agenda nocturna, recordatorios y gastos diarios. Funciona **sin internet**: todo se guarda en el teléfono y las alarmas las programa el propio Android, así que suenan aunque la app esté cerrada o el teléfono se haya reiniciado.
 
@@ -23,12 +23,12 @@ App de agenda nocturna, recordatorios y gastos diarios. Funciona **sin internet*
 
 ### Opción 2: GitHub, sin instalar nada
 1. Crea un repositorio en github.com y sube todo el contenido de esta carpeta, incluida `.github`.
-2. Entra en la pestaña **Actions**. La compilación «Compilar APK de Siguiente Día» se ejecuta sola y tarda unos 5 minutos.
+2. Entra en la pestaña **Actions**. La compilación «Compilar APK de Asistente Next Day» se ejecuta sola y tarda unos 5 minutos.
 3. Abre la ejecución terminada y descarga **SiguienteDia-APK**. Adentro está el `app-debug.apk`.
 
 ## Primera vez en el teléfono
 - Acepta **Notificaciones** y **Alarmas y recordatorios** (alarmas exactas). La app te los pide al abrirla.
-- En Ajustes del teléfono › Batería › Siguiente Día, elige **Sin restricciones**. En Xiaomi, Huawei y Samsung es importante para que el aviso no se retrase.
+- En Ajustes del teléfono › Batería › Asistente Next Day, elige **Sin restricciones**. En Xiaomi, Huawei y Samsung es importante para que el aviso no se retrase.
 - Para dictar sin internet, en la app de Google › Ajustes › Voz › Reconocimiento de voz sin conexión, descarga **Español**.
 - Prueba en Ajustes › **Probar alarma en 1 minuto**, cierra la app y espera.
 

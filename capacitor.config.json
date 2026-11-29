@@ -1,6 +1,6 @@
 {
   "appId": "ec.capecons.siguientedia",
-  "appName": "Siguiente Día",
+  "appName": "Asistente Next Day",
   "webDir": "www",
   "android": { "backgroundColor": "#3b1d2e" },
   "plugins": {

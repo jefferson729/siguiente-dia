@@ -15,7 +15,7 @@ const body = fs.readFileSync('src/body.html', 'utf8');
 fs.writeFileSync('www/index.html', `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#3b1d2e"><title>Siguiente Día</title>
+<meta name="theme-color" content="#3b1d2e"><title>Asistente Next Day</title>
 <link rel="stylesheet" href="app.css"></head><body>${body}<script src="app.js"></script></body></html>`);
 fs.rmSync('src/.entry.js');
 console.log('www listo');
