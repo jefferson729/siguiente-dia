@@ -1,5 +1,6 @@
 import './app.css';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+const Alarma = registerPlugin('Alarma');
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
@@ -77,16 +78,17 @@ async function doSched() {
         const st = startOf(a);
         for (const rv of avsOf(a)) {
           const at = st - rv * 6e4; if (at <= now + 3000) continue;
-          const call = a.tipo === 'llamada';
-          const base = { title: (call ? 'Te llama Siguiente Día: ' : '') + a.t, body: cuandoTxt(a, rv), largeBody: cuandoTxt(a, rv), channelId: call ? 'llamadas' : 'avisos', actionTypeId: 'rec', smallIcon: 'ic_stat_sd', iconColor: '#FFB38A', extra: { type: 'act', id: a.id, rv } };
-          list.push({ ...base, id: numId(a.id + '@' + rv), schedule: { at: new Date(at), allowWhileIdle: true } });
-          if (call) for (const k of [1, 2]) list.push({ ...base, id: numId(a.id + '@' + rv + 'r' + k), schedule: { at: new Date(at + k * 60e3), allowWhileIdle: true } });
+          const call = a.tipo === 'llamada', cu = cuandoTxt(a, rv);
+          list.push({ id: numId(a.id + '@' + rv) % 1000000, at, tipo: call ? 'llamada' : 'aviso', title: a.t, body: cu,
+            speak: call ? `Hola ${c.nombre}. Te llamo para recordarte: ${a.t}. ${cu}.` : `${c.nombre}, recordatorio: ${a.t}. ${cu}.`,
+            speak2: call ? `Repito: ${a.t}. ${cu}.` : '' });
         }
       }
     }
-    list.sort((x, y) => x.schedule.at - y.schedule.at);
+    list.sort((x, y) => x.at - y.at);
+    try { await Alarma.programar({ items: list.slice(0, 400) }); } catch (e) { console.warn('alarma nativa', e); }
     const [ch, cm] = c.cierre.split(':').map(Number);
-    const out = [{ id: 1, title: 'Cierre del día', body: `${c.nombre}, ¿cuánto gastaste hoy y qué vas a hacer mañana?`, channelId: 'cierre', smallIcon: 'ic_stat_sd', iconColor: '#FFB38A', schedule: { on: { hour: ch, minute: cm }, allowWhileIdle: true }, extra: { type: 'cierre' } }, ...list.slice(0, 440)];
+    const out = [{ id: 1, title: 'Cierre del día', body: `${c.nombre}, ¿cuánto gastaste hoy y qué vas a hacer mañana?`, channelId: 'cierre', smallIcon: 'ic_stat_sd', iconColor: '#FFB38A', schedule: { on: { hour: ch, minute: cm }, allowWhileIdle: true }, extra: { type: 'cierre' } }];
     await LocalNotifications.schedule({ notifications: out });
   } catch (e) { console.warn('sched', e); }
 }
@@ -127,7 +129,8 @@ async function permisos() {
   let notif = 'denied', exact = 'granted';
   try { notif = (await LocalNotifications.checkPermissions()).display; } catch (e) {}
   try { exact = (await LocalNotifications.checkExactNotificationSetting()).exact_alarm; } catch (e) {}
-  return { notif, exact };
+  let pant = true; try { pant = (await Alarma.puedePantallaCompleta()).ok; } catch (e) {}
+  return { notif, exact, pant };
 }
 
 /* ---------- Voz ---------- */
@@ -142,10 +145,16 @@ async function micGo(b) {
       if (pm.speechRecognition !== 'granted') pm = await SpeechRecognition.requestPermissions();
       if (pm.speechRecognition !== 'granted') { toast('Activa el permiso del micrófono'); return; }
       b.classList.add('live');
-      const r = await SpeechRecognition.start({ language: 'es-EC', maxResults: 1, prompt: 'Te escucho…', partialResults: false, popup: true });
+      // Sin internet el teléfono usa su paquete de español sin conexión; si es-EC no está, prueba es-US y es-ES.
+      let r = null, err = null;
+      for (const language of ['es-EC', 'es-US', 'es-ES']) {
+        try { r = await SpeechRecognition.start({ language, maxResults: 1, prompt: 'Te escucho…', partialResults: false, popup: true }); err = null; break; }
+        catch (e) { err = e; if (/cancel/i.test(String(e && e.message))) break; }
+      }
       b.classList.remove('live');
       const text = r && r.matches && r.matches[0]; if (text) appendTo(tgt, text);
-    } catch (e) { b.classList.remove('live'); toast('No te escuché bien, intenta otra vez'); }
+      else if (err) toast(navigator.onLine ? 'No te escuché bien, intenta otra vez' : 'Sin internet: descarga el español sin conexión (ver Ajustes) o usa el micrófono del teclado');
+    } catch (e) { b.classList.remove('live'); toast(navigator.onLine ? 'No te escuché bien, intenta otra vez' : 'Sin internet: descarga el español sin conexión (ver Ajustes)'); }
     return;
   }
   const W = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -200,13 +209,13 @@ function vAjustes() {
   return `<h2>Ajustes</h2><div class="set">
   ${f('nombre', 'Tu nombre', 'text')}${f('cierre', 'Hora del cierre del día (te pregunta qué harás mañana)', 'time')}${f('ini', 'Empieza tu jornada', 'time')}${f('fin', 'Termina tu jornada', 'time')}${f('dur', 'Duración normal de una actividad (min)', 'number', 'min="5" step="5"')}${f('av', 'Recordatorio por defecto (min antes)', 'number', 'min="0" step="5"')}
   <label><span>Leer los avisos en voz alta</span><select data-cf="voz"><option value="1"${c.voz ? ' selected' : ''}>Sí</option><option value="0"${c.voz ? '' : ' selected'}>No</option></select></label></div>
-  <div class="row" style="margin-top:16px"><button class="btn" id="test">Probar alarma en 1 minuto</button><button class="btn alt" id="testC">Abrir el cierre del día</button><button class="btn alt" id="perm">Revisar permisos</button></div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="test">Probar llamada en 30 s</button><button class="btn alt" id="testA">Probar aviso con voz</button><button class="btn alt" id="testC">Abrir el cierre del día</button><button class="btn alt" id="perm">Revisar permisos</button></div>
   <h2>Respaldo</h2><p class="prev" style="margin-top:0">Todo se guarda solo en este teléfono. Haz un respaldo de vez en cuando y guárdalo en Drive o envíatelo por WhatsApp.</p>
   <div class="row"><button class="btn alt" id="bk">Crear respaldo</button><label class="btn alt" style="display:inline-grid;place-items:center">Restaurar respaldo<input type="file" id="rs" accept=".json,application/json,text/plain" hidden></label></div>
-  <p class="note">Siguiente Día funciona sin internet. Las alarmas las programa el propio teléfono, así que suenan aunque la app esté cerrada. Si tu teléfono cierra apps para ahorrar batería (Xiaomi, Huawei, Samsung), en Ajustes del teléfono › Batería pon Siguiente Día como «Sin restricciones».</p>`;
+  <p class="note">Asistente Next Day funciona sin internet. Las alarmas las programa el propio teléfono, así que suenan aunque la app esté cerrada. Si tu teléfono cierra apps para ahorrar batería (Xiaomi, Huawei, Samsung), en Ajustes del teléfono › Batería pon Asistente Next Day como «Sin restricciones».</p><p class="note"><b>Para el dictado y la voz sin internet</b> (se hace una sola vez, con internet): 1) Abre la app <b>Google</b> › tu foto › Configuración › Voz › <b>Reconocimiento de voz sin conexión</b> y descarga <b>Español</b>. 2) En Ajustes del teléfono › Sistema › Idioma › <b>Salida de texto a voz</b> › Motor de Google › Instalar datos de voz › descarga <b>Español</b>. Después el dictado y la lectura en voz de las llamadas funcionan sin datos ni wifi. Si el dictado no responde, usa el micrófono del teclado.</p><div class="about" style="margin:22px 0 10px;padding:14px;border:1px solid var(--line);border-radius:14px;font-size:13px;line-height:1.5;color:var(--mut)"><b style="color:var(--ink);font-size:15px">Asistente Next Day</b><br>Aplicación creada por el <b style="color:var(--ink)">Ing. Jefferson Aldair Carvajal Pérez</b>.<br>© 2026 Todos los derechos reservados. Obra protegida por derechos de autor según el Código Orgánico de la Economía Social de los Conocimientos, Creatividad e Innovación (Ecuador). Se prohíbe su copia, clonación, modificación, ingeniería inversa, distribución o venta sin autorización escrita del autor. Solo el autor puede venderla o autorizar su venta.</div>`;
 }
 let permBanner = '';
-async function refreshPerm() { const r = await permisos(); permBanner = (r.notif !== 'granted' || r.exact !== 'granted') ? '<button class="unlock" id="perm">Faltan permisos para que las alarmas suenen a tiempo. Toca aquí para activarlos.</button>' : ''; render(); }
+async function refreshPerm() { const r = await permisos(); permBanner = (r.notif !== 'granted' || r.exact !== 'granted' || r.pant === false) ? '<button class="unlock" id="perm">Faltan permisos para que las alarmas suenen a tiempo. Toca aquí para activarlos.</button>' : ''; render(); }
 function render() {
   const a = $('#app'); const f = document.activeElement && document.activeElement.id, el = f && document.getElementById(f), val = el && el.value;
   a.innerHTML = view === 'agenda' ? vAgenda() : view === 'prox' ? vProx() : view === 'gastos' ? vGastos() : vAjustes();
@@ -230,13 +239,15 @@ function openEdit(id) {
   $('#eX').onclick = close; $('#eDel').onclick = () => { del(a.id); close(); toast('Actividad borrada'); };
 }
 async function openSetup() {
-  sheet(`<h3>Bienvenido a Siguiente Día</h3><p class="sub">Para que las alarmas suenen a la hora exacta, aunque la app esté cerrada, el teléfono necesita dos permisos.</p>
+  sheet(`<h3>Bienvenido a Asistente Next Day</h3><p class="sub">Para que las alarmas suenen a la hora exacta, aunque la app esté cerrada, el teléfono necesita estos permisos.</p>
   <div class="g"><span><b>1.</b> Mostrar notificaciones</span><button class="btn" id="p1">Permitir</button></div>
   <div class="g"><span><b>2.</b> Alarmas exactas</span><button class="btn" id="p2">Permitir</button></div>
-  <div class="g"><span><b>3.</b> Micrófono para dictar (se pide al usar la voz)</span></div>
-  <div class="row" style="margin-top:16px"><button class="btn pe" id="p3">Listo</button></div>`);
+  <div class="g"><span><b>3.</b> Pantalla de llamada (para que la llamada aparezca aunque el teléfono esté bloqueado)</span><button class="btn" id="p4">Permitir</button></div>
+  <div class="g"><span><b>4.</b> Micrófono para dictar (se pide al usar la voz)</span></div>
+  <div class="row" style="margin-top:16px"><button class="btn pe" id="p3">Listo</button></div><p class="sub" style="margin-top:14px;font-size:12px">Creada por el Ing. Jefferson Aldair Carvajal Pérez. © 2026 Todos los derechos reservados.</p>`);
   $('#p1').onclick = async () => { try { await LocalNotifications.requestPermissions(); } catch (e) {} refreshPerm(); toast('Hecho'); };
   $('#p2').onclick = async () => { try { await LocalNotifications.changeExactNotificationSetting(); } catch (e) {} refreshPerm(); };
+  $('#p4').onclick = async () => { try { const r = await Alarma.puedePantallaCompleta(); if (r.ok) toast('Ya está permitido'); else await Alarma.abrirPantallaCompleta(); } catch (e) { toast('Ya está permitido'); } refreshPerm(); };
   $('#p3').onclick = () => { setCfg({ setup: true }); close(); refreshPerm(); reschedule(); };
 }
 let cz = { paso: 1, lista: [] };
@@ -274,7 +285,7 @@ function stopRing() { $('#ring').hidden = true; hush(); }
 function ring(a, llamada, rv) {
   const r = $('#ring'), c = cfg(), cuando = cuandoTxt(a, rv || 0);
   r.innerHTML = `<div><div class="bell"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${llamada ? 'M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z' : 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0'}"/></svg></div>
-  <p class="who">${llamada ? 'Siguiente Día te está llamando' : 'Recordatorio'}</p><h3>${esc(a.t)}</h3><p class="who">${esc(cuando)}</p>
+  <p class="who">${llamada ? 'Asistente Next Day te está llamando' : 'Recordatorio'}</p><h3>${esc(a.t)}</h3><p class="who">${esc(cuando)}</p>
   <div class="bt"><div><button id="rOk" style="background:#2e9e62">${llamada ? 'Contestar' : 'Listo'}</button><small>Entendido</small></div><div><button id="rSn" style="background:#c8453a">10 min</button><small>Posponer</small></div></div></div>`;
   r.hidden = false; say(`${c.nombre}, recordatorio: ${a.t}. ${cuando}.`);
   $('#rOk').onclick = () => { stopRing(); stopRepeats(a.id, rv || 0); };
@@ -282,7 +293,7 @@ function ring(a, llamada, rv) {
 }
 
 /* ---------- Eventos ---------- */
-async function share(text) { try { await Share.share({ title: 'Siguiente Día', text, dialogTitle: 'Enviar con…' }); } catch (e) { try { await navigator.clipboard.writeText(text); toast('Copiado'); } catch (x) {} } }
+async function share(text) { try { await Share.share({ title: 'Asistente Next Day', text, dialogTitle: 'Enviar con…' }); } catch (e) { try { await navigator.clipboard.writeText(text); toast('Copiado'); } catch (x) {} } }
 async function shareFile(name, data) {
   if (!NATIVE) { const u = URL.createObjectURL(new Blob([data])); const a = document.createElement('a'); a.href = u; a.download = name; a.click(); return; }
   try { const r = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache, encoding: Encoding.UTF8 }); await Share.share({ title: name, files: [r.uri], dialogTitle: 'Guardar o enviar' }); } catch (e) { if (!String(e && e.message).includes('cancel')) toast('No se pudo exportar'); }
@@ -299,9 +310,10 @@ document.addEventListener('click', async e => {
   else if (b.id === 'gaB') addG();
   else if (b.id === 'openC' || b.id === 'testC') openCierre();
   else if (b.id === 'perm') openSetup();
-  else if (b.id === 'test') {
-    if (!NATIVE) { ring({ t: 'Prueba de alarma', eh: toHM(nowM()), id: 'x', d: today() }, true, 0); return; }
-    try { await LocalNotifications.schedule({ notifications: [{ id: 99, title: 'Te llama Siguiente Día: prueba', body: 'Si escuchas esto, las alarmas funcionan.', channelId: 'llamadas', smallIcon: 'ic_stat_sd', actionTypeId: 'rec', extra: { type: 'test' }, schedule: { at: new Date(Date.now() + 60e3), allowWhileIdle: true } }] }); toast('Cierra la app y espera 1 minuto'); } catch (x) { toast('Revisa los permisos'); }
+  else if (b.id === 'test' || b.id === 'testA') {
+    const llamada = b.id === 'test';
+    if (!NATIVE) { ring({ t: 'Prueba de alarma', eh: toHM(nowM()), id: 'x', d: today() }, llamada, 0); return; }
+    try { await Alarma.prueba({ segundos: 30, tipo: llamada ? 'llamada' : 'aviso', title: llamada ? 'Prueba de llamada' : 'Prueba de aviso', body: 'Si escuchas esto, funciona.', speak: llamada ? `Hola ${cfg().nombre}. Esta es una prueba de Asistente Next Day. Las llamadas funcionan.` : `${cfg().nombre}, esta es una prueba de aviso con voz.` }); toast('Bloquea el teléfono y espera 30 segundos'); } catch (x) { toast('Revisa los permisos'); }
   }
   else if (b.id === 'wa') share(resumen(today()));
   else if (b.id === 'csv') { const rows = [['Fecha', 'Descripción', 'Categoría', 'Monto']].concat(gastos().sort((a, b) => a.d.localeCompare(b.d)).map(g => [g.d, g.desc, g.cat, g.m.toFixed(2).replace('.', ',')])); shareFile('gastos_siguiente_dia.csv', '﻿' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\r\n')); }
@@ -329,3 +341,6 @@ function addG() { const i = $('#ga'), G = parseGastos(i.value), d = $('#gd').val
 render();
 setupNative().then(refreshPerm);
 if (!NATIVE) setInterval(() => { const c = cfg(); if (nowM() >= mins(c.cierre) && c.ultimo !== today() && $('#ov').hidden && !openCierre.done) { openCierre.done = true; openCierre(); } }, 30000);
+
+/* Pantalla de autoría al abrir */
+setTimeout(() => { const sp = document.getElementById('splash'); if (sp) { sp.style.opacity = '0'; setTimeout(() => sp.remove(), 600); } }, 2500);
